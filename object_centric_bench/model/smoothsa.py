@@ -9,6 +9,8 @@ from einops import rearrange, repeat
 import torch as pt
 import torch.nn as nn
 
+from .ocl import NormalShared
+
 
 class SmoothSA(nn.Module):
     """
@@ -52,6 +54,14 @@ class SmoothSA(nn.Module):
                         nn.init.zeros_(m.bias_ih)
                         nn.init.zeros_(m.bias_hh)
 
+    def init_query(self, encode, condit=None):
+        """Support both classic and preheated slot initializers."""
+        if isinstance(self.initializ, NormalShared):
+            query = self.initializ(encode.size(0) if condit is None else condit)
+            qinit = query.detach()
+            return qinit, query
+        return self.initializ(encode, condit)
+
     def forward(self, input, condit=None):
         """
         - input: image, shape=(b,c,h,w)
@@ -65,7 +75,7 @@ class SmoothSA(nn.Module):
         encode = encode.flatten(1, 2)  # (b,h*w,c)
         encode = self.encode_project(encode)
 
-        qinit, query = self.initializ(encode, condit)  # (b,n,c)
+        qinit, query = self.init_query(encode, condit)  # (b,n,c)
         slotz, attenta = self.aggregat(encode, query)
         attenta = rearrange(attenta, "b n (h w) -> b n h w", h=h)
 
@@ -125,7 +135,7 @@ class SmoothSAVideo(SmoothSA):
 
         for i in range(t):
             if i == 0:
-                qinit0, query_i = self.initializ(
+                qinit0, query_i = self.init_query(
                     encode[:, 0, :, :], None if condit is None else condit[:, 0, :, :]
                 )  # (b,n,c)
             else:

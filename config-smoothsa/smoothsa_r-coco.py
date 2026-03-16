@@ -21,7 +21,6 @@ from object_centric_bench.learn import (
     ARI,
     mIoU,
     CbLinearCosine,
-    CbSquarewave,
     Callback,
     AverageLog,
     SaveModel,
@@ -33,7 +32,7 @@ from object_centric_bench.model import (
     DINO2ViT,
     Identity,
     MLP,
-    NormalSharedPreheated,
+    NormalShared,
     SlotAttention,
     ARRandTransformerDecoder,
     LearntPositionalEmbedding,
@@ -123,7 +122,7 @@ model = dict(
         type=MLP, in_dim=vfm_dim, dims=[vfm_dim, vfm_dim], ln="pre", dropout=0.0
     ),
     initializ=dict(
-        type=NormalSharedPreheated, num=max_num, emb_dim=emb_dim, kv_dim=vfm_dim
+        type=NormalShared, num=max_num, dim=emb_dim
     ),
     aggregat=dict(
         type=SlotAttention,
@@ -132,7 +131,7 @@ model = dict(
         ffn_dim=emb_dim * 4,
         dropout=0,
         kv_dim=vfm_dim,
-        trunc_bp="bi-level",  # None: not converge
+        trunc_bp=None,
     ),
     decode=dict(
         type=ARRandTransformerDecoder,
@@ -196,12 +195,6 @@ loss_fn_t = loss_fn_v = dict(
         map=dict(input="output.recon", target="output.feature"),
         transform=dict(type=Lambda, ikeys=[["target"]], func=lambda _: _.detach()),
     ),
-    preheat=dict(  # preheat slot + attent: not better
-        metric=dict(type=MSELoss),
-        map=dict(input="output.qinit", target="output.slotz"),
-        transform=dict(type=Lambda, ikeys=[["target"]], func=lambda _: _.detach()),
-        weight=100,
-    ),
 )
 _acc_dict_ = dict(
     # metric=...,
@@ -234,12 +227,6 @@ before_step = [
         vstart=0,
         vbase=lr,
         vfinal=lr / 1e3,
-    ),
-    dict(
-        type=CbSquarewave,
-        assigns=["model.m.initializ.detach_flag.data[...]=value"],
-        points=[0, total_step // 10, total_step],
-        values=[1, 0],
     ),
 ]
 after_forward = [
