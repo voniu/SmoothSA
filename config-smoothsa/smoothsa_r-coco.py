@@ -52,12 +52,12 @@ resolut1 = [16, 16]
 emb_dim = 256
 vfm_dim = 384
 
-total_step = 100000  # 100000 better
-val_interval = total_step // 40
+total_step = 1000  # 100000 better
+val_interval = total_step // 20
 batch_size_t = 64 // 2  # 64 better
 batch_size_v = batch_size_t
 num_work = 4
-lr = 4e-4 / 2  # scale with batch_size
+lr = 4e-4  # scale with batch_size
 
 ### datum
 
